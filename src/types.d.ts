@@ -98,6 +98,10 @@ export function date(options?: {
 }): Source;
 export function gamepad(options?: { limit?: number; deadzone?: number }): Source;
 export function audio(options: { analyser: AnalyserNode; bins?: number }): Source;
+/**
+ * Ask for the microphone and return an AnalyserNode wired to it. Does not wait
+ * for the AudioContext to start: the analyser reads silence until it runs.
+ */
 export function microphoneAnalyser(options?: {
   fftSize?: number;
   window?: Window & typeof globalThis;

@@ -64,7 +64,7 @@ Keys below are unprefixed; the prefix is applied at runtime (`--sig-pointer-x`, 
 | `keyboard({ keys })` | `key-alt/ctrl/meta/shift`, `key-{code}` (0/1) | `code` is the physical key (`key-KeyW`), so WASD works on any layout. Chords are `calc()` products. Held keys release on blur, tab hide, and Meta release. |
 | `date({ timeZone, utc, label })` | `date-{tag}-second/minute/hour/hour24/am/pm/weekday/monthday/month/year` | Temporal when present, `Intl` otherwise (identical values). Any IANA zone. ISO weekday (Mon=1..Sun=7), month 1..12. Ticks on second boundaries, pauses when hidden. A `label` may use letters, digits, `-` and `_`; anything else throws. In a zone slug `+` is written `plus` (`Etc/GMT+5` gives `date-etc-gmt-plus-5-*`). |
 | `gamepad({ limit, deadzone })` | `gamepad-{i}-connected`, `-button-{j}` (0..1), `-axis-{j}` (-1..1) | Polls per frame, only while a pad is connected. Deadzone applied to axes. |
-| `audio({ analyser, bins })` | `audio-level`, `audio-bass/mid/treble`, `audio-bin-{i}` (0..1) | Takes an `AnalyserNode`. `microphoneAnalyser()` wires up the mic. A handful of values, not one per sample. |
+| `audio({ analyser, bins })` | `audio-level`, `audio-bass/mid/treble`, `audio-bin-{i}` (0..1) | Takes an `AnalyserNode`. `microphoneAnalyser()` wires up the mic; it does not wait for the `AudioContext` to start, so the values read 0 until audio is allowed. A handful of values, not one per sample. |
 | `input({ attribute })` | `input-{name}`: number (range/number), 0/1 (checkbox), quoted string (text, radio, select) | Reads controls at start, then follows `input`/`change` and form resets. Delegated, so late controls work. |
 | `cycle()` | `cycle-{name}` (the current value) and `cycle-{name}-index` | Click an element to step through `data-signal-values="a;b;c"`. |
 | `random({ count, seed })` | `random-{i}` (0..1) | Seedable. `reset()` re-rolls. Use CSS `random()` for per-element values where supported. |
@@ -292,7 +292,7 @@ dedicated `generated-css` job in `ci.yml`, and the same check as a step in
 `publish.yml` before the package is ever published -- so a stale generated
 file can't reach npm silently.
 
-**Tested** with jsdom (`npm test`, 103 tests) and by `examples/verify.html`, a
+**Tested** with jsdom (`npm test`, 106 tests) and by `examples/verify.html`, a
 self-checking page that runs the library in a real browser and reports
 PASS/FAIL/SKIP per check:
 

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
-  audio, createSignals, cycle, date, input, pointer, scroll, viewport,
+  audio, createSignals, cycle, date, input, microphoneAnalyser, pointer, scroll, viewport,
 } from "../src/index.mjs";
 import {
   closeWindows, installedCss, makeWindow, nextFrame, read, setScrollGeometry, stubAnimationName,
@@ -278,6 +278,74 @@ test("build-css: --help prints usage and writes nothing", () => {
   assert.match(run(dir, "--help"), /--utils-out/);
   assert.ok(!existsSync(join(dir, "css")));
   rmSync(dir, { recursive: true });
+});
+
+// ---- microphoneAnalyser ------------------------------------------------------
+
+const fakeMic = ({ resume, createAnalyser = () => ({ fftSize: 2048 }) }) => {
+  const log = [];
+  class FakeAudioContext {
+    state = "suspended";
+    resume = () => resume(log);
+    close = async () => log.push("closed");
+    createAnalyser = createAnalyser;
+    createMediaStreamSource = () => ({ connect: () => log.push("connected") });
+  }
+  const win = {
+    navigator: {
+      mediaDevices: {
+        getUserMedia: async () => ({ getTracks: () => [{ stop: () => log.push("track stopped") }] }),
+      },
+    },
+    AudioContext: FakeAudioContext,
+  };
+  return { win, log };
+};
+
+test("microphoneAnalyser: returns stop() while AudioContext.resume() is still pending", async () => {
+  const { win, log } = fakeMic({ resume: () => new Promise(() => {}) });
+  const timeout = new Promise((done) => setTimeout(done, 200, "hung"));
+  const result = await Promise.race([microphoneAnalyser({ window: win }), timeout]);
+  assert.notEqual(result, "hung", "microphoneAnalyser() waited on resume()");
+  await result.stop();
+  assert.deepEqual(log, ["connected", "track stopped", "closed"]);
+});
+
+test("microphoneAnalyser: a rejected resume() is not an error", async () => {
+  const unhandled = [];
+  const onUnhandled = (reason) => unhandled.push(reason);
+  process.on("unhandledRejection", onUnhandled);
+  const { win } = fakeMic({ resume: () => Promise.reject(new Error("not allowed to start")) });
+  const { stop } = await microphoneAnalyser({ window: win });
+  await new Promise((done) => setTimeout(done, 0));
+  process.off("unhandledRejection", onUnhandled);
+  assert.deepEqual(unhandled, []);
+  await stop();
+});
+
+test("microphoneAnalyser: releases the microphone when setup throws", async () => {
+  const { win, log } = fakeMic({
+    resume: async () => {},
+    createAnalyser: () => {
+      throw new Error("no analyser");
+    },
+  });
+  await assert.rejects(microphoneAnalyser({ window: win }), /no analyser/);
+  assert.deepEqual(log, ["track stopped", "closed"]);
+
+  const tracks = [];
+  const noContext = {
+    navigator: {
+      mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => tracks.push("stopped") }] }) },
+    },
+    AudioContext: class {
+      constructor() {
+        throw new Error("no context");
+      }
+    },
+  };
+  await assert.rejects(microphoneAnalyser({ window: noContext }), /no context/);
+  assert.deepEqual(tracks, ["stopped"]);
 });
 
 // ---- types -----------------------------------------------------------------

@@ -22,6 +22,12 @@
   longer arms a timer when created in a hidden tab.
 - `cycle()` registers controls added after start.
 - `input()` follows a form reset.
+- `microphoneAnalyser()` no longer waits for `AudioContext.resume()`. Where
+  audio is blocked that promise can stay pending, which kept `stop()` from the
+  caller and the microphone open. The analyser reads silence until the context
+  runs, and a rejected `resume()` is no longer an error.
+- `microphoneAnalyser()` releases the microphone when setup throws after the
+  stream opened (for example an invalid `fftSize`).
 
 **Changed**
 
