@@ -1,7 +1,7 @@
 {
   "name": "@johnhenry/css-signals",
   "version": "0.0.0",
-  "description": "Publish live browser state (pointer, scroll, viewport, ...) as typed CSS custom properties under a runtime-configurable prefix. Native CSS where the browser can do it, batched JS where it can't.",
+  "description": "Publish live browser state (pointer, scroll, viewport, keyboard, date, gamepad, audio, form controls, ...) as typed CSS custom properties under a runtime-configurable prefix. Native CSS where the browser can do it, batched JS where it can't.",
   "type": "module",
   "main": "./src/index.mjs",
   "types": "./src/types.d.ts",
@@ -12,11 +12,11 @@
       "default": "./src/index.mjs"
     },
     "./sources": {
-      "types": "./src/types.d.ts",
+      "types": "./src/sources/index.d.ts",
       "default": "./src/sources/index.mjs"
     },
     "./css": {
-      "types": "./src/types.d.ts",
+      "types": "./src/css.d.ts",
       "default": "./src/css.mjs"
     },
     "./signals.css": "./css/signals.css",

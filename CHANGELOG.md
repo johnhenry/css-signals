@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- `signals.remove(source)` stops one source: its listeners, loops and
+  stylesheets, and the properties nothing else in the instance wrote.
+- `build-css.mjs --help`.
+
+**Fixed**
+
+- Disposing one of two instances with the same prefix and target no longer
+  deletes the values the other one wrote, and an instance rewrites a value the
+  other had changed.
+- `pointer()` updates the position on `pointerdown`, so a touch tap counts.
+- `dispose()` removes stylesheets installed with `context.adoptCss` even when
+  the source did not return the remover.
+- Types: `./sources` and `./css` declare only what they export, and
+  `Symbol.dispose` no longer needs `esnext.disposable` in the consumer's `lib`.
+- `date()` rejects an unusable `label` with an error that names it, and no
+  longer arms a timer when created in a hidden tab.
+- `cycle()` registers controls added after start.
+- `input()` follows a form reset.
+
+**Changed**
+
+- `date()` writes `+` in a time zone name as `plus`, so `Etc/GMT+5` publishes
+  `date-etc-gmt-plus-5-*` (it used to share `date-etc-gmt-5-*` with
+  `Etc/GMT-5`).
+- `build-css.mjs` writes `utils.css` next to `--out` by default, not to
+  `css/utils.css` in the current directory, and refuses the same file for both.
+
 ## 0.0.0 -- initial release (2026-09-20)
 
 A rewrite, not a port, of the `johnhenry/lib` modules `css-model` and its

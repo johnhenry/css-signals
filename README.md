@@ -6,8 +6,8 @@
 
 Full documentation: [opensource.johnhenry.me/css-signals](https://opensource.johnhenry.me/css-signals/)
 
-Publish live browser state -- pointer, scroll, viewport -- as **typed CSS custom
-properties** under a **runtime-configurable prefix**. Where the browser can
+Publish live browser state -- pointer, scroll, viewport, keyboard, date,
+gamepad, audio, form controls and more -- as **typed CSS custom properties** under a **runtime-configurable prefix**. Where the browser can
 compute a value in CSS alone, it does. Where it can't, a small batched JS source
 fills in.
 
@@ -62,10 +62,10 @@ Keys below are unprefixed; the prefix is applied at runtime (`--sig-pointer-x`, 
 | `scroll({ raw: true })` | adds `scroll-x`, `scroll-y`, `scroll-x-max`, `scroll-y-max` (px) | No native equivalent, so this always runs the listener. |
 | `viewport()` | `viewport-width`, `viewport-height` (px) | The one thing viewport *units* can't do: hand `calc()` or `counter()` a bare number. |
 | `keyboard({ keys })` | `key-alt/ctrl/meta/shift`, `key-{code}` (0/1) | `code` is the physical key (`key-KeyW`), so WASD works on any layout. Chords are `calc()` products. Held keys release on blur, tab hide, and Meta release. |
-| `date({ timeZone, utc, label })` | `date-{tag}-second/minute/hour/hour24/am/pm/weekday/monthday/month/year` | Temporal when present, `Intl` otherwise (identical values). Any IANA zone. ISO weekday (Mon=1..Sun=7), month 1..12. Ticks on second boundaries, pauses when hidden. |
+| `date({ timeZone, utc, label })` | `date-{tag}-second/minute/hour/hour24/am/pm/weekday/monthday/month/year` | Temporal when present, `Intl` otherwise (identical values). Any IANA zone. ISO weekday (Mon=1..Sun=7), month 1..12. Ticks on second boundaries, pauses when hidden. A `label` may use letters, digits, `-` and `_`; anything else throws. In a zone slug `+` is written `plus` (`Etc/GMT+5` gives `date-etc-gmt-plus-5-*`). |
 | `gamepad({ limit, deadzone })` | `gamepad-{i}-connected`, `-button-{j}` (0..1), `-axis-{j}` (-1..1) | Polls per frame, only while a pad is connected. Deadzone applied to axes. |
 | `audio({ analyser, bins })` | `audio-level`, `audio-bass/mid/treble`, `audio-bin-{i}` (0..1) | Takes an `AnalyserNode`. `microphoneAnalyser()` wires up the mic. A handful of values, not one per sample. |
-| `input({ attribute })` | `input-{name}`: number (range/number), 0/1 (checkbox), quoted string (text, radio, select) | Reads controls at start, then follows `input`/`change`. Delegated, so late controls work. |
+| `input({ attribute })` | `input-{name}`: number (range/number), 0/1 (checkbox), quoted string (text, radio, select) | Reads controls at start, then follows `input`/`change` and form resets. Delegated, so late controls work. |
 | `cycle()` | `cycle-{name}` (the current value) and `cycle-{name}-index` | Click an element to step through `data-signal-values="a;b;c"`. |
 | `random({ count, seed })` | `random-{i}` (0..1) | Seedable. `reset()` re-rolls. Use CSS `random()` for per-element values where supported. |
 | `framed()` | `framed-top`, `framed-iframe` (0/1) | One-time fact; CSS cannot tell. |
@@ -92,11 +92,18 @@ createSignals();                   // --sig-pointer-x   (default)
 Two instances with different prefixes coexist. A prefix must be empty or a CSS
 identifier fragment (`[A-Za-z_][A-Za-z0-9_-]*`); anything else throws.
 
+Instances with the same prefix and `target` write the same properties (the last
+write wins), and a property stays until every instance that wrote it has let it
+go.
+
 For a JS-free page, generate a static stylesheet for a prefix:
 
 ```
 node node_modules/@johnhenry/css-signals/scripts/build-css.mjs --prefix app --out public/signals.css
 ```
+
+This also writes the CSS functions (below) to `utils.css` next to `--out`;
+`--utils-out` puts them elsewhere, and `--help` lists the other flags.
 
 `@johnhenry/css-signals/signals.css` is the same file for the default `sig`
 prefix. It contains the `@property` rules and the native scroll CSS, so it
@@ -141,10 +148,17 @@ tied to it, so one call cleans up everything: listeners, observers, injected CSS
 and every property it wrote.
 
 ```js
-signals.dispose();
+const mic = audio({ analyser });
+signals.use(mic);
+signals.remove(mic);   // stop one source (pass the object you gave use())
+signals.dispose();     // stop everything
 { using signals = createSignals().use(pointer()); }   // Symbol.dispose
 createSignals({ signal: controller.signal });          // or abort an outer signal
 ```
+
+`remove()` stops that source's listeners, loops and stylesheets, and deletes the
+properties that nothing else in the instance wrote. Registrations made with
+`CSS.registerProperty` are permanent, so they stay.
 
 Writes are batched to one per animation frame, skip unchanged values, and ignore
 `NaN` / `Infinity` (which would invalidate a `<number>`).
@@ -278,7 +292,7 @@ dedicated `generated-css` job in `ci.yml`, and the same check as a step in
 `publish.yml` before the package is ever published -- so a stale generated
 file can't reach npm silently.
 
-**Tested** with jsdom (`npm test`, 83 tests) and by `examples/verify.html`, a
+**Tested** with jsdom (`npm test`, 103 tests) and by `examples/verify.html`, a
 self-checking page that runs the library in a real browser and reports
 PASS/FAIL/SKIP per check:
 

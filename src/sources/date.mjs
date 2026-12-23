@@ -2,7 +2,8 @@
  * date -- the wall clock as numbers, in any time zone.
  *
  * Published (`{tag}` is empty for the local zone, "utc" for UTC, otherwise a
- * slug of the time zone, or your own `label`):
+ * slug of the time zone, with "+" written as "plus" so `Etc/GMT+5` and
+ * `Etc/GMT-5` differ, or your own `label`: letters, digits, "-" and "_"):
  *
  *   date{-tag}-second   0..59
  *   date{-tag}-minute   0..59
@@ -26,9 +27,12 @@ import { number } from "../properties.mjs";
 const FIELDS = ["second", "minute", "hour", "hour24", "am", "pm", "weekday", "monthday", "month", "year"];
 const WEEKDAYS = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
 
-const slug = (zone) => zone.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const slug = (zone) => zone.toLowerCase().replace(/\+/g, "-plus-").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 export const date = ({ timeZone, utc = false, label, temporal = true, now = Date.now } = {}) => {
+  if (label != null && !/^[A-Za-z0-9_-]*$/.test(label)) {
+    throw new TypeError(`date: invalid label ${JSON.stringify(label)}. Use letters, digits, "-" or "_".`);
+  }
   const zone = utc ? "UTC" : timeZone;
   const tag = label ?? (utc ? "utc" : zone ? slug(zone) : "");
   const key = (field) => `date-${tag ? `${tag}-` : ""}${field}`;
@@ -113,7 +117,8 @@ export const date = ({ timeZone, utc = false, label, temporal = true, now = Date
         { signal }
       );
       signal.addEventListener("abort", stop, { once: true });
-      tick();
+      if (doc.hidden) publish();
+      else tick();
     },
   };
 };

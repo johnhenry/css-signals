@@ -12,7 +12,10 @@
  * from typing (it cannot be transitioned). Values are read once at start, so
  * the properties are right before the user touches anything.
  *
- * Uses one delegated listener on the document, so controls added later work.
+ * A form reset fires no `input` or `change`, so it is handled separately; a
+ * radio group left with nothing checked has its property removed.
+ *
+ * Uses delegated listeners on the document, so controls added later work.
  * The attribute is configurable: `input({ attribute: "data-var" })`.
  */
 import { number } from "../properties.mjs";
@@ -25,7 +28,7 @@ export const cssString = (value) =>
 
 export const input = ({ attribute = "data-signal" } = {}) => ({
   name: "input",
-  start({ document: doc, signal, set, define }) {
+  start({ window: win, document: doc, signal, set, define }) {
     const known = new Set();
 
     const publish = (el) => {
@@ -59,6 +62,26 @@ export const input = ({ attribute = "data-signal" } = {}) => ({
 
     doc.addEventListener("input", ({ target }) => publish(target), { passive: true, signal });
     doc.addEventListener("change", ({ target }) => publish(target), { passive: true, signal });
+    doc.addEventListener(
+      "reset",
+      ({ target }) => {
+        // The event fires before the controls change, so read them afterwards.
+        win.setTimeout(() => {
+          if (signal.aborted) return;
+          const controls = [...(target.elements ?? [])].filter((el) => el.hasAttribute(attribute));
+          for (const el of controls) {
+            const name = el.getAttribute(attribute);
+            if (el.type !== "radio" || !known.has(`input-${name}`)) continue;
+            const checked = [...doc.querySelectorAll(`[${attribute}]`)].some(
+              (other) => other.type === "radio" && other.checked && other.getAttribute(attribute) === name
+            );
+            if (!checked) set(`input-${name}`, "");
+          }
+          controls.forEach(publish);
+        });
+      },
+      { signal }
+    );
     for (const el of doc.querySelectorAll(`[${attribute}]`)) publish(el);
   },
 });
