@@ -74,17 +74,31 @@ export const audio = ({ analyser, bins = 0 } = {}) => {
 /**
  * Ask for the microphone and return an AnalyserNode wired to it.
  * Prompts the user. Call `stop()` to release the microphone.
+ *
+ * Does not wait for the AudioContext to start: where audio is blocked
+ * `resume()` can stay pending, and waiting on it would keep `stop()` from the
+ * caller while the microphone is open. Until the context runs the analyser
+ * reads silence. If setup fails after the microphone opened, the microphone is
+ * released before the error is thrown.
  */
 export const microphoneAnalyser = async ({ fftSize = 256, window: win = globalThis } = {}) => {
   const stream = await win.navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-  const context = new win.AudioContext();
-  if (context.state === "suspended") await context.resume();
-  const analyser = context.createAnalyser();
-  analyser.fftSize = fftSize;
-  context.createMediaStreamSource(stream).connect(analyser);
+  let context;
   const stop = () => {
     for (const track of stream.getTracks()) track.stop();
-    return context.close();
+    return context?.close();
   };
-  return { analyser, stop };
+  try {
+    context = new win.AudioContext();
+    if (context.state === "suspended") Promise.resolve(context.resume()).catch(() => {});
+    const analyser = context.createAnalyser();
+    analyser.fftSize = fftSize;
+    context.createMediaStreamSource(stream).connect(analyser);
+    return { analyser, stop };
+  } catch (error) {
+    try {
+      Promise.resolve(stop()).catch(() => {});
+    } catch {}
+    throw error;
+  }
 };

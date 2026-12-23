@@ -13,7 +13,7 @@ browsers, not just under jsdom.
 
 ## The verification loop (before every push)
 
-1. `npm test` -- `node --test test/*.test.mjs` (jsdom, no network). 103 tests;
+1. `npm test` -- `node --test test/*.test.mjs` (jsdom, no network). 106 tests;
    none should be skipped.
 2. `npm run build:css` -- regenerates `css/signals.css` and `css/utils.css`
    for the default `sig` prefix, then `git diff --exit-code -- css/` to
