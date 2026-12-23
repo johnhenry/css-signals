@@ -305,7 +305,9 @@ PASS/FAIL/SKIP per check:
 | Safari 26.5 (macOS) | 16 passed, 1 skipped (no Temporal); native scroll path, `@function` helpers took the `calc()` fallback; one run, read from a screenshot |
 | iOS Safari 18.0 (simulator) | 14 passed, 3 skipped, one run |
 
-Not exercised in a real browser: `gamepad` (needs hardware) and `audio` /
-`microphoneAnalyser` (need a user gesture and a microphone); both are covered by
-unit tests against fakes. Firefox with scroll-driven animations enabled (a flag) was not tested, so the
+Not exercised in a real browser: `gamepad` (needs hardware) and `audio` with
+real sound (needs a user gesture and a microphone); both are covered by
+unit tests against fakes. `microphoneAnalyser` was run once with a fake
+microphone in headless Firefox 159 (the context stays suspended; it returns and
+`stop()` closes it) and Chromium 159 (the context runs). Firefox with scroll-driven animations enabled (a flag) was not tested, so the
 native path is verified in Chrome and Safari only.
