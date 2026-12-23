@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   audio, createSignals, cycle, date, input, pointer, scroll, viewport,
 } from "../src/index.mjs";
@@ -292,7 +293,7 @@ test("types: each subpath declares exactly what it exports at runtime", async ()
       .map((name) => name.trim())
       .filter(Boolean)
       .sort();
-    const actual = Object.keys(await import(resolve(entry))).sort();
+    const actual = Object.keys(await import(pathToFileURL(resolve(entry)).href)).sort();
     assert.deepEqual(declared, actual, subpath);
   }
 });
