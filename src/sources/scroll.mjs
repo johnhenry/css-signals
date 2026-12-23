@@ -37,6 +37,7 @@
  * Native mode animates the document root, so it applies only when the target
  * is `document.documentElement`. A custom target always uses the JS path.
  */
+import { installCss } from "../adopt.mjs";
 import { number, propertyName } from "../properties.mjs";
 
 /** scrolled / scrollable, clamped to 0..1; 0 when there is nothing to scroll. */
@@ -83,10 +84,11 @@ const render = (entry) => {
 };
 
 /** Add `prefix` to the document's shared native stylesheet. Returns a release function. */
-const acquire = ({ document: doc, prefix, adoptCss }) => {
+const acquire = ({ window: win, document: doc, prefix }) => {
   let entry = shared.get(doc);
   if (!entry) {
-    entry = { counts: new Map(), remove: null, adopt: adoptCss };
+    // Not context.adoptCss: the shared sheet outlives the instance that first made it.
+    entry = { counts: new Map(), remove: null, adopt: (text) => installCss(win, doc, prefix, text) };
     shared.set(doc, entry);
   }
   entry.counts.set(prefix, (entry.counts.get(prefix) ?? 0) + 1);

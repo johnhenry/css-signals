@@ -33,14 +33,19 @@ export const pointer = () => ({
 
     const ratio = (value, size) => (size > 0 ? Math.min(1, Math.max(0, value / size)) : 0);
 
-    listen(doc, "pointermove", ({ clientX, clientY }) => {
+    const locate = ({ clientX, clientY }) => {
       set("pointer-x", clientX);
       set("pointer-y", clientY);
       set("pointer-x-progress", ratio(clientX, win.innerWidth));
       set("pointer-y-progress", ratio(clientY, win.innerHeight));
       set("pointer-inside", 1);
+    };
+    listen(doc, "pointermove", locate);
+    // A touch tap fires no pointermove, so the press has to carry the position.
+    listen(doc, "pointerdown", (event) => {
+      locate(event);
+      set("pointer-down", 1);
     });
-    listen(doc, "pointerdown", () => set("pointer-down", 1));
     listen(doc, "pointerup", () => set("pointer-down", 0));
     listen(doc, "pointercancel", () => set("pointer-down", 0));
     listen(doc.documentElement, "pointerenter", () => set("pointer-inside", 1));

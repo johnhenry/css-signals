@@ -7,12 +7,13 @@
  *   node scripts/build-css.mjs --prefix "" --out public/signals.css
  *   node scripts/build-css.mjs --raw                # include raw scroll px values
  *
- * Also writes the CSS functions (--{prefix}-progress() etc.) next to it, or to --utils-out.
+ * Also writes the CSS functions (--{prefix}-progress() etc.) to utils.css next
+ * to --out, or to --utils-out.
  * Only properties whose names are known ahead of time are emitted; the rest
  * (key codes, gamepad buttons, input names) are registered by the runtime.
  */
 import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
   cycle, date, framed, gamepad, input, keyboard, pointer, random, scroll, viewport,
@@ -23,10 +24,27 @@ const { values } = parseArgs({
   options: {
     prefix: { type: "string", default: "sig" },
     out: { type: "string", default: "css/signals.css" },
-    "utils-out": { type: "string", default: "css/utils.css" },
+    "utils-out": { type: "string" },
     raw: { type: "boolean", default: false },
+    help: { type: "boolean", short: "h", default: false },
   },
 });
+
+if (values.help) {
+  console.log(`Usage: build-css.mjs [options]
+  --prefix <name>     property prefix (default "sig"; "" for none)
+  --out <file>        stylesheet to write (default css/signals.css)
+  --utils-out <file>  CSS functions (default utils.css next to --out)
+  --raw               include raw scroll px values
+  -h, --help          show this help`);
+  process.exit(0);
+}
+
+const utilsOut = values["utils-out"] ?? join(dirname(values.out), "utils.css");
+if (resolve(utilsOut) === resolve(values.out)) {
+  console.error("--out and --utils-out name the same file.");
+  process.exit(1);
+}
 
 if (values.prefix !== "" && !/^[A-Za-z_][A-Za-z0-9_-]*$/.test(values.prefix)) {
   console.error(`Invalid prefix ${JSON.stringify(values.prefix)}.`);
@@ -54,7 +72,7 @@ const css =
 
 for (const [file, text] of [
   [values.out, css],
-  [values["utils-out"], header + functionsCss(values.prefix)],
+  [utilsOut, header + functionsCss(values.prefix)],
 ]) {
   const path = resolve(file);
   await mkdir(dirname(path), { recursive: true });

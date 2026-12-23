@@ -1,3 +1,5 @@
+/// <reference lib="esnext.disposable" />
+
 export interface PropertyDefinition {
   /** A CSS syntax string, e.g. "<number>". Defaults to "*". */
   syntax?: string;
@@ -11,7 +13,7 @@ export interface SignalContext {
   readonly target: Element;
   readonly window: Window & typeof globalThis;
   readonly document: Document;
-  /** Aborted on dispose(). Pass it to addEventListener to clean up for free. */
+  /** Aborted on dispose() or remove(). Pass it to addEventListener to clean up for free. */
   readonly signal: AbortSignal;
   /** True when the target is document.documentElement. */
   readonly isRoot: boolean;
@@ -21,7 +23,7 @@ export interface SignalContext {
   name(key: string): string;
   /** Register a property whose name is only known at runtime (a key code, a pad button). Idempotent. */
   define(key: string, def: PropertyDefinition): void;
-  /** Install a stylesheet for the lifetime of the instance. Returns a remover. */
+  /** Install a stylesheet until dispose() or remove(). Returns a remover. */
   adoptCss(css: string): () => void;
 }
 
@@ -55,6 +57,11 @@ export interface Signals {
   set(key: string, value: number | string | boolean): void;
   define(key: string, def: PropertyDefinition): void;
   use(...sources: Source[]): Signals;
+  /**
+   * Stop these sources (pass the same objects given to use()): their listeners,
+   * loops and stylesheets, and the properties nothing else here wrote.
+   */
+  remove(...sources: Source[]): Signals;
   /** Write pending values now instead of on the next frame. */
   flush(): void;
   dispose(): void;

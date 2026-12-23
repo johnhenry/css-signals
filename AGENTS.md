@@ -13,7 +13,7 @@ browsers, not just under jsdom.
 
 ## The verification loop (before every push)
 
-1. `npm test` -- `node --test test/*.test.mjs` (jsdom, no network). 83 tests;
+1. `npm test` -- `node --test test/*.test.mjs` (jsdom, no network). 103 tests;
    none should be skipped.
 2. `npm run build:css` -- regenerates `css/signals.css` and `css/utils.css`
    for the default `sig` prefix, then `git diff --exit-code -- css/` to
@@ -73,11 +73,8 @@ A change is done when all of the following hold, not just when tests pass:
 
 ## Releases
 
-Bump `version` in `package.json` in a PR, add the `CHANGELOG.md` entry, merge,
-then `gh release create v<version>` -- the release event triggers
-`.github/workflows/publish.yml`, which is idempotent (skips if the version is
-already on npm) and re-runs the `generated-css` drift check before publishing.
-The repo currently has no `NPM_TOKEN` secret set (John-only step; see
-`~/Projects/@johnhenry/ecosystem/NOTEBOOK.md`), so a release-triggered publish
-will fail at the publish step until one is added -- `0.0.0` itself was
-published manually, outside this workflow.
+`main` is the release branch. Bump `version` in `package.json` in a PR, turn the
+`CHANGELOG.md` "Unreleased" heading into that version, and merge: the push to
+`main` runs `.github/workflows/publish.yml`, which publishes only if the version
+is not on npm yet (otherwise a no-op), re-runs the tests and the `css/` drift
+check first, then creates the `v<version>` tag and GitHub Release.

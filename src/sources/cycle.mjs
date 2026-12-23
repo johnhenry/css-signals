@@ -33,6 +33,10 @@ export const cycle = ({
       return name && KEY.test(name) && values.length ? { name, values } : null;
     };
     const publish = (name, values, index) => {
+      if (!state.has(name)) {
+        define(`cycle-${name}`, { syntax: "*" });
+        define(`cycle-${name}-index`, number(0));
+      }
       state.set(name, index);
       set(`cycle-${name}`, values[index]);
       set(`cycle-${name}-index`, index);
@@ -51,8 +55,6 @@ export const cycle = ({
     for (const el of doc.querySelectorAll(`[${attribute}]`)) {
       const found = read(el);
       if (!found || state.has(found.name)) continue;
-      define(`cycle-${found.name}`, { syntax: "*" });
-      define(`cycle-${found.name}-index`, number(0));
       publish(found.name, found.values, 0);
     }
   },

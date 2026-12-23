@@ -12,12 +12,19 @@
  *     prefix;
  *   - batches writes to one flush per animation frame and skips writes whose
  *     value has not changed;
- *   - tears everything down through a single AbortSignal on `dispose()`.
+ *   - gives each source its own AbortSignal, so one can be torn down with
+ *     `remove()` and all of them with `dispose()`.
  */
+import { installCss } from "./adopt.mjs";
 import { propertyName } from "./properties.mjs";
 
 const PREFIX = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const KEY = /^[A-Za-z0-9_-]+$/;
+
+// What has been written to each target, shared by every instance on it: two
+// instances with the same prefix write the same properties, so neither may
+// cache or remove one as if it were the only writer.
+const targets = new WeakMap(); // element -> Map(property -> { text, users })
 
 export function createSignals({
   prefix = "sig",
@@ -39,12 +46,12 @@ export function createSignals({
   }
   const isRoot = root === doc?.documentElement;
 
-  // Built from the target window's realm: an iframe's (or jsdom's)
-  // addEventListener rejects an AbortSignal created in another realm.
-  const lifecycle = new (win.AbortController ?? AbortController)();
   const pending = new Map(); // property name -> next value
-  const written = new Map(); // property name -> last string written
-  const cleanups = [];
+  const writers = new Map(); // property name -> who set it: source entries, or `api`
+  let entries = []; // one per used source
+  let written = targets.get(root);
+  if (!written) targets.set(root, (written = new Map()));
+  const user = {}; // identifies this instance in `written`
   let frame = null;
   let disposed = false;
 
@@ -54,11 +61,22 @@ export function createSignals({
     frame = null;
     for (const [property, value] of pending) {
       const text = String(value);
-      if (written.get(property) === text) continue;
+      let record = written.get(property);
+      if (!record) written.set(property, (record = { text: undefined, users: new Set() }));
+      record.users.add(user);
+      if (record.text === text) continue;
       root.style.setProperty(property, text);
-      written.set(property, text);
+      record.text = text;
     }
     pending.clear();
+  };
+
+  /** Stop using a property; the last instance to do so removes it. */
+  const release = (property) => {
+    const record = written.get(property);
+    if (!record?.users.delete(user) || record.users.size) return;
+    root.style.removeProperty(property);
+    written.delete(property);
   };
 
   const schedule = () => {
@@ -73,8 +91,8 @@ export function createSignals({
     }
   };
 
-  const set = (key, value) => {
-    if (disposed) return;
+  const write = (writer, key, value) => {
+    if (disposed || writer.removed) return;
     if (typeof key !== "string" || !KEY.test(key)) {
       throw new TypeError(`set: invalid key ${JSON.stringify(key)}.`);
     }
@@ -82,9 +100,15 @@ export function createSignals({
     // NaN and +/-Infinity are not valid <number>s; writing them would
     // invalidate the property. Leave the previous value in place.
     if (typeof value === "number" && !Number.isFinite(value)) return;
-    pending.set(name(key), value);
+    const property = name(key);
+    let by = writers.get(property);
+    if (!by) writers.set(property, (by = new Set()));
+    by.add(writer);
+    pending.set(property, value);
     schedule();
   };
+
+  const set = (key, value) => write(api, key, value);
 
   const registerProperties = (properties = {}) => {
     if (!register || typeof win.CSS?.registerProperty !== "function") return;
@@ -118,50 +142,72 @@ export function createSignals({
    */
   const define = (key, def) => registerProperties({ [key]: def });
 
-  /**
-   * Install a stylesheet for the lifetime of this instance. Uses a
-   * constructable stylesheet where available and a <style> element otherwise.
-   * Returns a function that removes it.
-   */
-  const adoptCss = (text) => {
-    if (win.CSSStyleSheet && doc && "adoptedStyleSheets" in doc) {
-      try {
-        const sheet = new win.CSSStyleSheet();
-        sheet.replaceSync(text);
-        doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
-        return () => {
-          doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter((s) => s !== sheet);
+  const contextFor = (entry) =>
+    Object.freeze({
+      prefix,
+      target: root,
+      window: win,
+      document: doc,
+      signal: entry.controller.signal,
+      isRoot,
+      set: (key, value) => write(entry, key, value),
+      name,
+      define,
+      // A stylesheet for as long as the source is in use. Returns a remover.
+      adoptCss: (text) => {
+        if (entry.removed) return () => {};
+        const uninstall = installCss(win, doc, prefix, text);
+        const remover = () => {
+          if (entry.sheets.delete(remover)) uninstall();
         };
-      } catch {
-        // fall through to <style>
-      }
-    }
-    const style = doc.createElement("style");
-    style.dataset.cssSignals = prefix;
-    style.textContent = text;
-    (doc.head ?? doc.documentElement).append(style);
-    return () => style.remove();
-  };
-
-  const context = Object.freeze({
-    prefix,
-    target: root,
-    window: win,
-    document: doc,
-    signal: lifecycle.signal,
-    isRoot,
-    set,
-    name,
-    define,
-    adoptCss,
-  });
+        entry.sheets.add(remover);
+        return remover;
+      },
+    });
 
   const use = (...sources) => {
     if (disposed) throw new Error("createSignals: already disposed.");
     for (const source of sources) {
       registerProperties(source.properties);
-      const cleanup = source.start(context);
-      if (typeof cleanup === "function") cleanups.push(cleanup);
+      const entry = {
+        source,
+        // Built from the target window's realm: an iframe's (or jsdom's)
+        // addEventListener rejects an AbortSignal created in another realm.
+        controller: new (win.AbortController ?? AbortController)(),
+        sheets: new Set(),
+        cleanup: null,
+        removed: false,
+      };
+      entries.push(entry);
+      const cleanup = source.start(contextFor(entry));
+      if (typeof cleanup === "function") entry.cleanup = cleanup;
+    }
+    return api;
+  };
+
+  const abort = (entry) => {
+    entry.removed = true;
+    entry.controller.abort();
+  };
+
+  const clean = (entry) => {
+    entry.cleanup?.();
+    for (const remover of [...entry.sheets]) remover();
+  };
+
+  const remove = (...sources) => {
+    if (disposed) return api;
+    const gone = entries.filter((entry) => sources.includes(entry.source));
+    entries = entries.filter((entry) => !gone.includes(entry));
+    for (const entry of gone) {
+      abort(entry);
+      clean(entry);
+      for (const [property, by] of writers) {
+        if (!by.delete(entry) || by.size) continue;
+        writers.delete(property);
+        pending.delete(property);
+        release(property);
+      }
     }
     return api;
   };
@@ -169,19 +215,19 @@ export function createSignals({
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    lifecycle.abort();
+    for (const entry of entries) abort(entry);
     if (frame !== null && frame !== 0 && typeof win.cancelAnimationFrame === "function") {
       win.cancelAnimationFrame(frame);
     }
     frame = null;
     pending.clear();
-    for (const cleanup of cleanups.reverse()) cleanup();
-    cleanups.length = 0;
-    for (const property of written.keys()) root.style.removeProperty(property);
-    written.clear();
+    for (const entry of entries.reverse()) clean(entry);
+    entries = [];
+    for (const property of writers.keys()) release(property);
+    writers.clear();
   };
 
-  const api = { prefix, target: root, name, set, define, use, flush, dispose };
+  const api = { prefix, target: root, name, set, define, use, remove, flush, dispose };
   if (Symbol.dispose) api[Symbol.dispose] = dispose;
   outer?.addEventListener("abort", dispose, { once: true });
   if (outer?.aborted) dispose();
