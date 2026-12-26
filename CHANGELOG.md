@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 (2026-12-26)
 
 **Added**
 
@@ -31,11 +31,23 @@
 
 **Changed**
 
+- `engines.node` is `>=26.0.0` (was `>=24.0.0`).
 - `date()` writes `+` in a time zone name as `plus`, so `Etc/GMT+5` publishes
   `date-etc-gmt-plus-5-*` (it used to share `date-etc-gmt-5-*` with
   `Etc/GMT-5`).
 - `build-css.mjs` writes `utils.css` next to `--out` by default, not to
   `css/utils.css` in the current directory, and refuses the same file for both.
+
+**Upgrading**
+
+- `^0.0.0` matches only `0.0.0`; change the range.
+- Needs Node 26 or later (0.0.0 said 24). This concerns the `scripts/` and
+  tests; browsers are not affected.
+- `date()` with a zone such as `Etc/GMT+5`: rename `date-etc-gmt-5-*` in your
+  CSS to `date-etc-gmt-plus-5-*`.
+- `build-css.mjs` without a path for `utils.css` now writes it next to `--out`.
+- TypeScript: `./sources` and `./css` no longer declare names that they do not
+  export. Import those from `@johnhenry/css-signals`.
 
 ## 0.0.0 -- initial release (2026-09-20)
 
