@@ -26,7 +26,7 @@ const signals = createSignals({ prefix: "app" }).use(pointer(), scroll(), viewpo
 > **Provenance.** A ground-up rewrite of the `css-model` and `css-variables-*`
 > modules in [`johnhenry/lib`](https://github.com/johnhenry/lib), which were
 > never published to npm. There is no earlier npm release to restart from;
-> `0.0.0` is the first version under any name, not a maturity signal. See
+> `0.0.0` was the first version under any name. See
 > `CHANGELOG.md` for what changed and what was dropped.
 
 `examples/demo.html` is a working page (`?prefix=demo` to change the prefix).
@@ -282,7 +282,7 @@ each get native progress.
 
 ## Status
 
-`0.0.0`. Every source from the `johnhenry/lib` originals is ported or
+Every source from the `johnhenry/lib` originals is ported or
 deliberately replaced (see `CHANGELOG.md`).
 
 `css/signals.css` and `css/utils.css` are generated, committed files that
